@@ -30,7 +30,156 @@ from .models import (
     Announcement, Timetable, Submission, Teacher, Classroom, RegistrationCode, BehaviouralSkill
 )
 from .forms import ResourceForm, AnnouncementForm
-from .decorators import student_required, teacher_required
+from .decorators import student_required, teacher_required, teacher_or_admin_required
+import re
+
+
+# --- Session / term helpers ---
+def normalize_session(value):
+    """Normalise session strings so 2026/27, 2026 / 2027 and 2026/2027 are one session."""
+    if not value:
+        return value
+    value = str(value).strip()
+    m = re.match(r'^(\d{4})\s*/\s*(\d{2,4})$', value)
+    if not m:
+        return value
+    start = int(m.group(1)); end_raw = m.group(2)
+    end = int(end_raw)
+    if len(end_raw) == 2:
+        end = (start // 100) * 100 + end
+        if end <= start:
+            end += 100
+    return f"{start}/{end}"
+
+def current_session():
+    today = timezone.localdate()
+    start = today.year if today.month >= 9 else today.year - 1
+    candidate = f"{start}/{start + 1}"
+    choices = [c[0] for c in GradeReport.SESSION_CHOICES]
+    return candidate if candidate in choices else choices[-1]
+
+def session_choices():
+    return GradeReport.SESSION_CHOICES
+
+TERM_ORDER = {'1st Term': 1, '2nd Term': 2, '3rd Term': 3}
+
+def select_report(reports, request):
+    """Pick one report by ?report_id= / ?session=&term=, else the latest session+term."""
+    reports = list(reports)
+    if not reports:
+        return None
+    report_id = request.GET.get('report_id') if request is not None else None
+    session = normalize_session(request.GET.get('session')) if request is not None else None
+    term = request.GET.get('term') if request is not None else None
+    if report_id:
+        for r in reports:
+            if str(r.id) == str(report_id):
+                return r
+    filtered = reports
+    if session:
+        filtered = [r for r in filtered if normalize_session(r.session) == session]
+    if term:
+        filtered = [r for r in filtered if r.term == term]
+    pool = filtered or reports
+    return sorted(pool, key=lambda r: (normalize_session(r.session) or '', TERM_ORDER.get(r.term, 0), r.date_uploaded or timezone.localdate().min, r.id), reverse=True)[0]
+
+def build_report_docx(student, report, grades, behavioural_skills):
+    """Build an editable Word (.docx) version of the report card."""
+    from docx import Document
+    from docx.shared import Pt
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    doc = Document()
+    for section in doc.sections:
+        section.top_margin = section.bottom_margin = Pt(36)
+        section.left_margin = section.right_margin = Pt(36)
+    h = doc.add_heading('PEN ARK SCHOOLS', level=1); h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for line in ['CRECHE, PREPRIMARY, PRIMARY & COLLEGE',
+                 '9/11 EDUN STREET LADIPO, OSHODI LAGOS',
+                 'TEL: 09063550663; 08063616032',
+                 'EMAIL: pen-arkschools119@gmail.com',
+                 'MOTTO: TRAINED FOR DUTY & FOR THEE (GOVERNMENT APPROVED)']:
+        par = doc.add_paragraph(line); par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title = doc.add_heading(f"{(report.term or '').upper()} ASSESSMENT", level=2); title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    sub = doc.add_paragraph(f"SESSION {report.session or ''}"); sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    classroom_name = report.classroom.name if report.classroom else (student.classroom.name if student.classroom else '')
+    info = doc.add_table(rows=0, cols=4); info.style = 'Table Grid'
+    rows = [('STUDENT PROFILE', student.username, 'NAME', student.get_full_name() or student.username),
+            ('CLASS', classroom_name, 'SEX', student.gender or ''),
+            ('NATIONALITY', getattr(student, 'nationality', '') or 'NIGERIA', 'HEIGHT / WEIGHT', f"{student.height or ''} / {student.weight or ''}")]
+    for a,b,c,d in rows:
+        cells = info.add_row().cells
+        for i, val in enumerate([a,b,c,d]): cells[i].text = str(val)
+    doc.add_paragraph()
+    headers = ['SUBJECT','1st (20)','2nd (20)','EXAM (60)','TOTAL (100)','1st Term','2nd Term','3rd Term','AVG %','GRD','COMMENT']
+    table = doc.add_table(rows=1, cols=len(headers)); table.style = 'Table Grid'
+    for i, head in enumerate(headers): table.rows[0].cells[i].text = head
+    for g in grades:
+        vals = [g.subject, g.first_test, g.second_test, g.exam, g.total_score,
+                g.first_term_score if g.first_term_score is not None else g.total_score,
+                g.second_term_score, g.third_term_score,
+                g.average_score if g.average_score is not None else g.total_score,
+                g.grade, g.grade_comment]
+        cells = table.add_row().cells
+        for i, val in enumerate(vals): cells[i].text = '' if val is None else str(val)
+    doc.add_paragraph()
+    doc.add_paragraph(f"TOTAL AVAILABLE SCORE: {report.total_available_score or ''}")
+    doc.add_paragraph(f"STUDENT OVERALL SCORE: {report.overall_score or ''}")
+    doc.add_paragraph(f"STUDENT OVERALL AVERAGE: {report.overall_average or ''}%")
+    doc.add_paragraph(f"OVERALL POSITION: {report.overall_position or ''}")
+    doc.add_paragraph(f"TEACHER'S COMMENT: {report.teacher_comment or ''}")
+    doc.add_paragraph(f"ADMINISTRATOR'S COMMENT: {report.admin_comment_report or ''}")
+    if report.next_term_date:
+        doc.add_paragraph(f"NEXT TERM BEGINS: {report.next_term_date:%d/%m/%Y}")
+    skills = list(behavioural_skills)
+    if skills:
+        doc.add_heading('BEHAVIOURAL SKILLS', level=3)
+        doc.add_paragraph('Key: EXCELLENT(5) HIGH(4) ACCEPTABLE(3) MINIMUM(2) NO REGARD(1)')
+        st = doc.add_table(rows=1, cols=2); st.style = 'Table Grid'
+        st.rows[0].cells[0].text = 'SKILL'; st.rows[0].cells[1].text = 'RATING'
+        for skill in skills:
+            cells = st.add_row().cells; cells[0].text = skill.skill_name; cells[1].text = str(skill.rating)
+    buf = BytesIO(); doc.save(buf); buf.seek(0)
+    return buf
+
+def report_download_response(request, student, report):
+    """Return the selected report as PDF (default) or editable DOCX (?format=docx)."""
+    grades = report.subject_grades.all().order_by('subject')
+    behavioural_skills = report.behavioural_skills.all()
+    fmt = (request.GET.get('format') or 'pdf').lower()
+    safe_session = (report.session or '').replace('/', '-')
+    base = f"{student.username}_report_{safe_session}_{(report.term or '').replace(' ', '_')}"
+    if fmt in ('docx', 'doc', 'word'):
+        buf = build_report_docx(student, report, grades, behavioural_skills)
+        response = HttpResponse(buf.getvalue(), content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        response['Content-Disposition'] = f'attachment; filename="{base}.docx"'
+        return response
+    student_profile = {
+        "profile_id": student.username,
+        "name": student.get_full_name() or student.username,
+        "nationality": getattr(student, 'nationality', None) or 'NIGERIA',
+        "classroom": report.classroom.name if report.classroom else (getattr(student.classroom, 'name', '') or 'Not Assigned'),
+        "sex": student.gender or 'Not Specified',
+        "height": str(getattr(student, 'height', '') or ''),
+        "weight": str(getattr(student, 'weight', '') or ''),
+        "time_present": getattr(report, 'time_present', '120/0'),
+    }
+    logo_path = os.path.join(settings.BASE_DIR, 'portal', 'static', 'portal', 'images', 'logo.png')
+    logo_data_uri = ''
+    if os.path.exists(logo_path):
+        mime_type, _ = mimetypes.guess_type(logo_path)
+        with open(logo_path, 'rb') as image_file:
+            logo_data_uri = f"data:{mime_type};base64,{base64.b64encode(image_file.read()).decode('utf-8')}"
+    context = {"student_name": student.get_full_name() or student.username,
+               "student_profile": student_profile, "grades": grades, "report": report,
+               "logo_url": logo_data_uri, "behavioural_skills": behavioural_skills}
+    html = render_to_string('portal/grades_pdf.html', context, request=request)
+    result = BytesIO()
+    pisa_status = pisa.CreatePDF(src=html, dest=result)
+    if pisa_status.err:
+        return HttpResponse('Error generating PDF. Please contact the school office.', status=500)
+    response = HttpResponse(result.getvalue(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{base}.pdf"'
+    return response
 
 
 def welcome(request):
@@ -426,78 +575,28 @@ def student_submissions(request):
 @student_required
 def student_grades_view(request):
     student = request.user
-
-    # All reports for this student
     reports = GradeReport.objects.filter(student=student)
-    # All grades for all reports
-    grades = SubjectGrade.objects.filter(report__in=reports).order_by('report__term', 'subject')
-    # Latest report for summary
-    latest_report = reports.order_by('-date_uploaded').first()
-
+    report = select_report(reports, request)
+    grades = report.subject_grades.all().order_by('subject') if report else SubjectGrade.objects.none()
     return render(request, 'portal/student_test_examination_grades.html', {
         'grades': grades,
-        'report': latest_report,
+        'report': report,
+        'reports': reports,
+        'session_choices': session_choices(),
+        'term_choices': GradeReport.TERM_CHOICES,
+        'selected_session': report.session if report else current_session(),
+        'selected_term': report.term if report else '',
         'student_name': student.get_full_name() or student.username,
     })
 
 @login_required
+@student_required
 def download_my_grade_report_pdf(request):
     student = request.user
-    if student.role != 'student':
-        return HttpResponse("Unauthorized", status=403)
-
-    # Get the latest report
-    report = GradeReport.objects.filter(student=student).order_by('-date_uploaded').first()
+    report = select_report(GradeReport.objects.filter(student=student), request)
     if not report:
         return HttpResponse("No report available.", status=404)
-
-    grades = report.subject_grades.all()
-    behavioural_skills = report.behavioural_skills.all()
-
-    # Calculate time present/absent if needed, or use a default
-    time_present = getattr(report, 'time_present', '120/0')  # Assuming it's stored in report or calculate
-
-    student_profile = {
-        "profile_id": student.username,
-        "name": student.get_full_name(),
-        "nationality": getattr(student, 'nationality', 'NIGERIA'),
-        "classroom": getattr(student.classroom, 'name', ''),
-        "sex": student.gender,
-        "height": getattr(student, 'height', ''),
-        "weight": getattr(student, 'weight', ''),
-        "time_present": time_present,
-    }
-
-    # Encode logo as data URI for PDF
-    logo_path = os.path.join(settings.BASE_DIR, 'static', 'portal', 'images', 'logo.png')
-    logo_data_uri = ''
-    if os.path.exists(logo_path):
-        mime_type, _ = mimetypes.guess_type(logo_path)
-        with open(logo_path, "rb") as image_file:
-            encoded_logo = base64.b64encode(image_file.read()).decode('utf-8')
-            logo_data_uri = f"data:{mime_type};base64,{encoded_logo}"
-
-    context = {
-        "student_name": student.get_full_name(),
-        "student_profile": student_profile,
-        "grades": grades,
-        "report": report,
-        "logo_url": logo_data_uri,
-        "behavioural_skills": behavioural_skills,
-    }
-
-    template_path = "portal/grades_pdf.html"
-    response = HttpResponse(content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{student.username}_report.pdf"'
-
-    html = render(request, template_path, context).content.decode("UTF-8")
-    result = BytesIO()
-    pisa_status = pisa.CreatePDF(src=html, dest=result)
-    if pisa_status.err:
-        return HttpResponse("Error generating PDF <pre>" + html + "</pre>")
-
-    response.write(result.getvalue())
-    return response
+    return report_download_response(request, student, report)
 
 def register_teacher(request):
     if request.method == 'POST':
@@ -768,6 +867,7 @@ def teacher_grades(request):
     })
 
 @login_required
+@teacher_or_admin_required
 def edit_student_grade(request, grade_id):
     # grade_id corresponds to submission id
     submission = get_object_or_404(Submission, id=grade_id)
@@ -801,8 +901,13 @@ def teacher_upload_grades(request):
     if selected_classroom:
         students = students.filter(classroom__name=selected_classroom)
 
-    # Build student_grades dictionary
-    grade_reports = GradeReport.objects.filter(student__in=students)
+    selected_session = normalize_session(request.GET.get('session')) or current_session()
+    selected_term = request.GET.get('term') or ''
+    # Build student_grades dictionary for ONE session (and term if chosen),
+    # so last session's results never mix into the current sheet.
+    grade_reports = GradeReport.objects.filter(student__in=students, session=selected_session)
+    if selected_term:
+        grade_reports = grade_reports.filter(term=selected_term)
     if selected_classroom:
         grade_reports = grade_reports.filter(classroom__name=selected_classroom)
 
@@ -837,7 +942,7 @@ def teacher_upload_grades(request):
         student_username = request.POST.get('student_username')
         subject = request.POST.get('subject')
         term = request.POST.get('term')
-        session = request.POST.get('session')
+        session = normalize_session(request.POST.get('session'))
         classroom_name = request.POST.get('classroom')
 
         if not all([student_username, subject, term, session, classroom_name]):
@@ -848,8 +953,11 @@ def teacher_upload_grades(request):
         classroom = get_object_or_404(Classroom, name=classroom_name)
 
         grade_report, created = GradeReport.objects.get_or_create(
-            student=student, classroom=classroom, term=term, session=session
+            student=student, term=term, session=session,
+            defaults={'classroom': classroom}
         )
+        if grade_report.classroom_id != classroom.id:
+            grade_report.classroom = classroom
 
         # Helpers
         def to_int(val): 
@@ -899,6 +1007,7 @@ def teacher_upload_grades(request):
         grade, created = SubjectGrade.objects.get_or_create(
             report=grade_report, subject=subject,
             defaults={
+                'student': student,
                 'first_test': first_test, 'second_test': second_test, 'exam': exam,
                 'manual_total': manual_total, 'manual_grade': manual_grade,
                 'grade_comment': grade_comment, 'first_term_score': first_term_score,
@@ -906,6 +1015,7 @@ def teacher_upload_grades(request):
             }
         )
         if not created:
+            grade.student = student
             grade.first_test = first_test
             grade.second_test = second_test
             grade.exam = exam
@@ -940,10 +1050,16 @@ def teacher_upload_grades(request):
         'selected_classroom': selected_classroom,
         'classrooms': classrooms,
         'behavioural_skills': BEHAVIOURAL_SKILLS,
-        'search': search
+        'search': search,
+        'session_choices': session_choices(),
+        'term_choices': GradeReport.TERM_CHOICES,
+        'selected_session': selected_session,
+        'selected_term': selected_term,
+        'current_session': current_session(),
     })
 
 @login_required
+@teacher_or_admin_required
 def edit_grade(request, grade_id):
     grade = get_object_or_404(SubjectGrade, id=grade_id)
     report = grade.report  # Linked GradeReport
@@ -984,9 +1100,11 @@ def edit_grade(request, grade_id):
         grade.second_term_score = parse_int(request.POST.get('second_term_score'), grade.second_term_score)
         grade.third_term_score = parse_int(request.POST.get('third_term_score'), grade.third_term_score)
         grade.average_score = parse_float(request.POST.get('average_score'), grade.average_score)
-        grade.term = request.POST.get('term') or grade.term
-        grade.session = request.POST.get('session') or grade.session
         grade.save()
+        # Term/session live on the report, not the subject grade.
+        if report is not None:
+            report.term = request.POST.get('term') or report.term
+            report.session = normalize_session(request.POST.get('session')) or report.session
 
         # --- REPORT updates ---
         report.total_available_score = parse_int(request.POST.get('total_available_score'), report.total_available_score)
@@ -1030,6 +1148,7 @@ def edit_grade(request, grade_id):
         'grade': grade,
         'report': report,
         'skills_list': skills_list,
+        'session_choices': session_choices(),
     }
     return render(request, 'portal/edit_grade.html', context)
 
@@ -1246,6 +1365,8 @@ def manage_timetables(request):
 
 
 
+@login_required
+@user_passes_test(is_admin)
 def add_timetable_period(request):
     if request.method == 'POST':
         classroom_name = request.POST.get('classroom')
@@ -1295,17 +1416,20 @@ def admin_manage_grades(request):
                 'students': students,
             })
 
-        # Get all grades across all reports for this student, ordered by report date & subject
-        grades = SubjectGrade.objects.filter(report__in=reports).order_by('report__date_uploaded', 'subject')
-
-        latest_report = reports.first()  # For summary data
-
+        # Show ONE session/term sheet at a time (selector in template),
+        # never every session mixed together.
+        selected_report = select_report(reports, request)
+        grades = selected_report.subject_grades.all().order_by('subject') if selected_report else SubjectGrade.objects.none()
         return render(request, 'portal/admin_manage_grades.html', {
             'student_selected': student,
             'grades': grades,
             'reports': reports,
-            'report': latest_report,  # latest report for summary
+            'report': selected_report,
             'students': students,
+            'session_choices': session_choices(),
+            'term_choices': GradeReport.TERM_CHOICES,
+            'selected_session': selected_report.session if selected_report else current_session(),
+            'selected_term': selected_report.term if selected_report else '',
         })
 
     else:
@@ -1325,16 +1449,19 @@ def admin_manage_grades(request):
         if term_query:
             grades = grades.filter(report__term=term_query)
         if session_query:
-            grades = grades.filter(report__session__icontains=session_query)
+            grades = grades.filter(report__session=normalize_session(session_query))
 
         grades = grades.order_by('report__student__last_name', 'report__student__first_name', 'subject')
 
         return render(request, 'portal/admin_manage_grades.html', {
             'grades_list': grades,
             'students': students,
+            'session_choices': session_choices(),
+            'term_choices': GradeReport.TERM_CHOICES,
         })
 
 @login_required
+@teacher_or_admin_required
 def delete_final_grade(request, grade_id):
     grade = get_object_or_404(SubjectGrade, id=grade_id)
     report = grade.report  # linked report
@@ -1352,88 +1479,89 @@ def delete_final_grade(request, grade_id):
 
 
 @login_required
+@user_passes_test(is_admin)
 def delete_student_grade(request, grade_id):
+    if request.method != 'POST':
+        messages.error(request, "Invalid request method.")
+        return redirect('admin_manage_grades')
     grade = get_object_or_404(SubjectGrade, id=grade_id)
-    report = grade.report  # linked report
+    report = grade.report
     grade.delete()
-    # Delete report if no more grades exist
     if report and not report.subject_grades.exists():
         report.delete()
     messages.success(request, "Grade deleted successfully.")
     return redirect('admin_manage_grades')
 
 
-
 @login_required
 @user_passes_test(is_admin)
 def admin_download_grade_report_pdf(request, student_id):
-    # Get the student object
     student = User.objects.filter(id=student_id, role='student').first()
     if not student:
         return HttpResponse("Student not found.", status=404)
-
-    # Get all reports and related subject grades for this student
-    reports = GradeReport.objects.filter(student=student)
-    grades = SubjectGrade.objects.filter(report__in=reports).order_by('report__term', 'subject')
-
-    latest_report = reports.order_by('-date_uploaded').first()
-
-    if not latest_report:
+    # One selected session/term report only -- not all sessions combined.
+    report = select_report(GradeReport.objects.filter(student=student), request)
+    if not report:
         return HttpResponse("No report found.", status=404)
+    return report_download_response(request, student, report)
 
-    # Calculate time present/absent if needed, or use a default
-    time_present = getattr(latest_report, 'time_present', '120/0')  # Assuming it's stored in report or calculate
 
-    student_profile = {
-        "profile_id": student.username,
-        "name": student.get_full_name() or student.username,
-        "nationality": getattr(student, 'nationality', 'NIGERIA'),
-        "classroom": getattr(student.classroom, 'name', 'Not Assigned'),
-        "sex": student.gender or 'Not Specified',
-        "height": str(getattr(student, 'height', 'N/A')),
-        "weight": str(getattr(student, 'weight', 'N/A')),
-        "time_present": time_present,
-    }
+@login_required
+@user_passes_test(is_admin)
+def admin_start_new_session(request):
+    """Start a new term/session: blank report sheet per student in a classroom.
 
-    behavioural_skills = latest_report.behavioural_skills.all()
-
-    # Encode logo for PDF header
-    logo_path = os.path.join(settings.BASE_DIR, 'static', 'portal', 'images', 'logo.jpg')
-    logo_data_uri = ''
-    if os.path.exists(logo_path):
-        mime_type, _ = mimetypes.guess_type(logo_path)
-        with open(logo_path, "rb") as image_file:
-            encoded_logo = base64.b64encode(image_file.read()).decode('utf-8')
-            logo_data_uri = f"data:{mime_type};base64,{encoded_logo}"
-
-    context = {
-        'grades': grades,
-        'reports': reports,
-        'report': latest_report,
-        'student_name': student.get_full_name() or student.username,
-        'student_profile': student_profile,
-        'behavioural_skills': behavioural_skills,
-        'logo_url': logo_data_uri,
-    }
-
-    template = get_template('portal/grades_pdf.html')
-    html = template.render(context)
-
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{student.username}_report.pdf"'
-
-    from io import BytesIO
-    result = BytesIO()
-    pisa_status = pisa.CreatePDF(html, dest=result)
-
-    if pisa_status.err:
-        return HttpResponse('Error generating PDF. <pre>' + html + '</pre>')
-
-    response.write(result.getvalue())
-    return response
+    Idempotent: re-running creates no duplicates and never touches
+    existing scores or previous sessions.
+    """
+    classrooms = Classroom.objects.all().order_by('name')
+    if request.method == 'POST':
+        session = normalize_session(request.POST.get('session')) or current_session()
+        term = request.POST.get('term') or '1st Term'
+        classroom_name = request.POST.get('classroom')
+        classroom = get_object_or_404(Classroom, name=classroom_name)
+        students = User.objects.filter(role='student', is_active=True, classroom__name=classroom.name)
+        # Subjects: from this classroom's timetable plus subjects already
+        # used on previous report sheets for the classroom.
+        subjects = set(Timetable.objects.filter(classroom__name=classroom.name).values_list('subject', flat=True))
+        subjects.update(SubjectGrade.objects.filter(report__classroom__name=classroom.name).values_list('subject', flat=True))
+        subjects = sorted(s for s in subjects if s)
+        created_reports = created_grades = existing = 0
+        for student in students:
+            report, was_created = GradeReport.objects.get_or_create(
+                student=student, session=session, term=term,
+                defaults={'classroom': classroom},
+            )
+            if was_created:
+                created_reports += 1
+            else:
+                existing += 1
+                if report.classroom_id != classroom.id:
+                    report.classroom = classroom
+                    report.save(update_fields=['classroom'])
+            for subject in subjects:
+                _, grade_created = SubjectGrade.objects.get_or_create(
+                    report=report, subject=subject, defaults={'student': student},
+                )
+                if grade_created:
+                    created_grades += 1
+        messages.success(
+            request,
+            f"{session} {term} sheets ready for {classroom.name}: "
+            f"{created_reports} new report(s), {existing} already existed, "
+            f"{created_grades} blank subject row(s) created for {students.count()} student(s).",
+        )
+        return redirect('admin_start_new_session')
+    return render(request, 'portal/start_new_session.html', {
+        'classrooms': classrooms,
+        'session_choices': session_choices(),
+        'term_choices': GradeReport.TERM_CHOICES,
+        'current_session': current_session(),
+    })
 
 # ---- Upload First Test ----
 @login_required
+@teacher_or_admin_required
 def first_test_upload(request):
     students = User.objects.filter(role='student').order_by('first_name')
     classrooms = Classroom.objects.all()
@@ -1443,7 +1571,7 @@ def first_test_upload(request):
         subject = request.POST.get("subject")
         score = request.POST.get("first_test")
         term = request.POST.get("term") or "1st Term"
-        session = request.POST.get("session") or "2024/2025"
+        session = normalize_session(request.POST.get("session")) or current_session()
         classroom_name = request.POST.get("classroom")
 
         if not all([student_id, subject, classroom_name]):
@@ -1459,19 +1587,20 @@ def first_test_upload(request):
                 # Get or create the grade report
                 grade_report, _ = GradeReport.objects.get_or_create(
                     student=student,
-                    classroom=classroom,
                     term=term,
-                    session=session
+                    session=session,
+                    defaults={'classroom': classroom}
                 )
 
                 # Get or create/update the subject grade
                 grade, created = SubjectGrade.objects.get_or_create(
                     report=grade_report,
                     subject=subject,
-                    defaults={'first_test': score}
+                    defaults={'first_test': score, 'student': student}
                 )
                 if not created:
                     grade.first_test = score
+                    grade.student = student
                     grade.save()
 
                 messages.success(request, f"First test for {subject} uploaded for {student.get_full_name()}.")
@@ -1490,7 +1619,11 @@ def first_test_upload(request):
     search = request.GET.get('search', '').strip()
     selected_classroom = request.GET.get('classroom', '')
 
-    grades = SubjectGrade.objects.select_related('report', 'report__student', 'report__classroom').all().order_by("-id")
+    selected_session = normalize_session(request.GET.get('session')) or current_session()
+    selected_term = request.GET.get('term') or ''
+    grades = SubjectGrade.objects.select_related('report', 'report__student', 'report__classroom').filter(report__session=selected_session).order_by("-id")
+    if selected_term:
+        grades = grades.filter(report__term=selected_term)
 
     # Apply classroom filter
     if selected_classroom:
@@ -1510,12 +1643,18 @@ def first_test_upload(request):
         "students": students,
         "classrooms": classrooms,
         "search": search,
-        "selected_classroom": selected_classroom
+        "selected_classroom": selected_classroom,
+        "session_choices": session_choices(),
+        "term_choices": GradeReport.TERM_CHOICES,
+        "selected_session": selected_session,
+        "selected_term": selected_term,
+        "current_session": current_session(),
     })
 
 
 # ---- Edit First Test ----
 @login_required
+@teacher_or_admin_required
 def first_test_edit(request, grade_id):
     grade = get_object_or_404(SubjectGrade, id=grade_id)
     students = User.objects.filter(role='student').order_by('first_name')
@@ -1566,7 +1705,11 @@ def first_test_edit(request, grade_id):
 
 # ---- Delete First Test ----
 @login_required
+@teacher_or_admin_required
 def first_test_delete(request, grade_id):
+    if request.method != 'POST':
+        messages.error(request, "Invalid request method.")
+        return redirect("first_test_upload")
     grade = get_object_or_404(SubjectGrade, id=grade_id)
     subject = grade.subject
     grade.delete()
@@ -1576,6 +1719,7 @@ def first_test_delete(request, grade_id):
 
 # ---- Student: View Their First Test Scores ----
 @login_required
+@student_required
 def student_first_tests(request):
-    grades = SubjectGrade.objects.filter(student=request.user).order_by("subject")
+    grades = SubjectGrade.objects.filter(report__student=request.user).order_by("subject")
     return render(request, "portal/student_first_tests.html", {"grades": grades})

@@ -193,7 +193,9 @@ class GradeReport(models.Model):
     SESSION_CHOICES = [
         ('2023/2024', '2023/2024'),
         ('2024/2025', '2024/2025'),
-        # Add more sessions as needed
+        ('2025/2026', '2025/2026'),
+        ('2026/2027', '2026/2027'),
+        ('2027/2028', '2027/2028'),
     ]
     TERM_CHOICES = [
         ('1st Term', '1st Term'),

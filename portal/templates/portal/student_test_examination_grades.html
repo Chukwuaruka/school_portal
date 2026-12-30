@@ -4,6 +4,21 @@
 {% block content %}
 <div class="container mt-4">
     <h2 class="mb-4">📊 Test & Examination Grades</h2>
+    <form method="get" class="row g-2 mb-4 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">Session</label>
+            <select name="session" class="form-select">
+                {% for value,label in session_choices %}<option value="{{ value }}" {% if value == selected_session %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Term</label>
+            <select name="term" class="form-select">
+                {% for value,label in term_choices %}<option value="{{ value }}" {% if value == selected_term %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4"><button type="submit" class="btn btn-primary">View Sheet</button></div>
+    </form>
 
     {% if grades %}
     <div class="row">
@@ -109,8 +124,11 @@
 
     <!-- PDF Download -->
     <div class="text-center mt-4">
-        <a href="{% url 'download_my_grade_report_pdf' %}" class="btn btn-outline-primary btn-lg" target="_blank">
+        <a href="{% url 'download_my_grade_report_pdf' %}?format=pdf&session={{ selected_session }}&term={{ selected_term }}" class="btn btn-outline-primary btn-lg" target="_blank">
           📄 Download PDF Report
+        </a>
+        <a href="{% url 'download_my_grade_report_pdf' %}?format=docx&session={{ selected_session }}&term={{ selected_term }}" class="btn btn-outline-success btn-lg">
+          📝 Download DOC Report
         </a>
     </div>
 
