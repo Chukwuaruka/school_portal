@@ -107,7 +107,9 @@ USE_TZ = True
 # STATIC FILES (Whitenoise for all environments)
 # -------------------------------------------------
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [BASE_DIR / 'portal' / 'static']
+# App static files (portal/static/portal/...) are found automatically;
+# listing portal/static here too caused duplicate/conflicting entries.
+STATICFILES_DIRS = []
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
