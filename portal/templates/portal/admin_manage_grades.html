@@ -16,7 +16,16 @@
                 </option>
             {% endfor %}
         </select>
+        <label for="session" class="me-2">Session:</label>
+        <select name="session" id="session" class="form-select" style="min-width: 140px;">
+            {% for value,label in session_choices %}<option value="{{ value }}" {% if value == selected_session %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <label for="term" class="me-2">Term:</label>
+        <select name="term" id="term" class="form-select" style="min-width: 140px;">
+            {% for value,label in term_choices %}<option value="{{ value }}" {% if value == selected_term %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
         <button type="submit" class="btn btn-primary">View Student Grades</button>
+        <a href="{% url 'admin_start_new_session' %}" class="btn btn-success">Start New Term/Session</a>
     </form>
 
     {% if student_selected %}
@@ -27,8 +36,11 @@
         {% else %}
             <!-- Download PDF button -->
             <div class="mb-3">
-                <a href="{% url 'admin_download_grade_report_pdf' student_selected.id %}" class="btn btn-primary">
+                <a href="{% url 'admin_download_grade_report_pdf' student_selected.id %}?format=pdf&session={{ selected_session }}&term={{ selected_term }}" class="btn btn-primary">
                     Download PDF Report
+                </a>
+                <a href="{% url 'admin_download_grade_report_pdf' student_selected.id %}?format=docx&session={{ selected_session }}&term={{ selected_term }}" class="btn btn-success">
+                    Download DOC Report
                 </a>
             </div>
 
@@ -71,11 +83,10 @@
                                 <a href="{% url 'edit_grade' grade.id %}" class="btn btn-sm btn-outline-primary">
                                     <i class="bi bi-pencil-square"></i> Edit
                                 </a>
-                                <a href="{% url 'delete_student_grade' grade.id %}" 
-                                class="btn btn-sm btn-outline-danger" 
-                                onclick="return confirm('Are you sure you want to delete this grade?');">
-                                    <i class="bi bi-trash"></i> Delete
-                                </a>
+                                <form method="post" action="{% url 'delete_student_grade' grade.id %}" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this grade?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
+                                </form>
                             </td>
                          </tr>
                         {% endfor %}

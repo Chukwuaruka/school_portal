@@ -46,7 +46,11 @@
       </div>
       <div class="col-md-4">
         <label for="session" class="form-label">Session</label>
-        <input type="text" id="session" name="session" class="form-control" placeholder="e.g. 2024/2025" required>
+        <select id="session" name="session" class="form-select" required>
+          {% for value,label in session_choices %}
+            <option value="{{ value }}" {% if value == current_session %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
       </div>
 
       <!-- Subject Grades -->
@@ -176,6 +180,23 @@
         <option value="">All Classrooms</option>
         {% for room in classrooms %}
           <option value="{{ room.name }}" {% if selected_classroom == room.name %}selected{% endif %}>{{ room.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="session_filter" class="form-label">Session</label>
+      <select id="session_filter" name="session" class="form-select">
+        {% for value,label in session_choices %}
+          <option value="{{ value }}" {% if value == selected_session %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="term_filter" class="form-label">Term</label>
+      <select id="term_filter" name="term" class="form-select">
+        <option value="">All Terms</option>
+        {% for value,label in term_choices %}
+          <option value="{{ value }}" {% if value == selected_term %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
     </div>

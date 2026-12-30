@@ -1,0 +1,37 @@
+{% extends 'portal/base.html' %}
+{% block title %}Start New Term/Session{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h2 class="mb-3">🗓️ Start New Term/Session</h2>
+  <p class="text-muted">Creates a fresh blank report sheet for every active student in the chosen classroom for the selected session and term. Previous sessions stay untouched. Safe to run more than once — existing sheets are kept, no duplicates.</p>
+  {% if messages %}
+    {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
+  {% endif %}
+  <form method="post" class="card p-3">
+    {% csrf_token %}
+    <div class="mb-3">
+      <label class="form-label">Session</label>
+      <select name="session" class="form-select" required>
+        {% for value,label in session_choices %}
+          <option value="{{ value }}" {% if value == current_session %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Term</label>
+      <select name="term" class="form-select" required>
+        {% for value,label in term_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Classroom</label>
+      <select name="classroom" class="form-select" required>
+        <option value="">Select classroom</option>
+        {% for room in classrooms %}<option value="{{ room.name }}">{{ room.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-success" onclick="return confirm('Create blank sheets for this classroom?');">Create Blank Sheets</button>
+    <a href="{% url 'admin_manage_grades' %}" class="btn btn-secondary">Back to Grades</a>
+  </form>
+</div>
+{% endblock %}

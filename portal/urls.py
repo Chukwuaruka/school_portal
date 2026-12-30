@@ -54,6 +54,7 @@ urlpatterns = [
     path('dashboard-admin/timetables/', views.manage_timetables, name='manage_timetables'),
     path('dashboard-admin/timetables/add/', views.add_timetable_period, name='add_timetable_period'),
     path('dashboard-admin/grades/', views.admin_manage_grades, name='admin_manage_grades'),
+    path('dashboard-admin/start-new-session/', views.admin_start_new_session, name='admin_start_new_session'),
     path('dashboard-admin/grades/delete/<int:grade_id>/', views.delete_student_grade, name='delete_student_grade'),
     path('dashboard-admin/grades/<int:grade_id>/edit/', views.edit_grade, name='edit_grade'),
     path('dashboard-admin/grades/download/<int:student_id>/', views.admin_download_grade_report_pdf, name='admin_download_grade_report_pdf'),

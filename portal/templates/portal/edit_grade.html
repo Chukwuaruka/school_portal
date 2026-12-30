@@ -72,15 +72,19 @@
                 <label class="form-label">Term</label>
                 <select name="term" class="form-select" required>
                     <option value="">-- Select Term --</option>
-                    <option value="1st Term" {% if grade.term == '1st Term' %}selected{% endif %}>1st Term</option>
-                    <option value="2nd Term" {% if grade.term == '2nd Term' %}selected{% endif %}>2nd Term</option>
-                    <option value="3rd Term" {% if grade.term == '3rd Term' %}selected{% endif %}>3rd Term</option>
+                    <option value="1st Term" {% if report.term == '1st Term' %}selected{% endif %}>1st Term</option>
+                    <option value="2nd Term" {% if report.term == '2nd Term' %}selected{% endif %}>2nd Term</option>
+                    <option value="3rd Term" {% if report.term == '3rd Term' %}selected{% endif %}>3rd Term</option>
                 </select>
             </div>
 
             <div class="col-md-6">
                 <label class="form-label">Session</label>
-                <input type="text" name="session" class="form-control" value="{{ grade.session }}" required>
+                <select name="session" class="form-select" required>
+                    {% for value,label in session_choices %}
+                    <option value="{{ value }}" {% if value == report.session %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
             </div>
 
             <!-- Report Fields -->
