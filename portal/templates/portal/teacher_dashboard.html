@@ -1,42 +1,104 @@
 {% extends 'portal/base.html' %}
-{% block title %}Teacher Dashboard — Pen-Ark Schools Portal{% endblock %}
+{% block title %}Teacher Dashboard – Pen-Ark Portal{% endblock %}
+
 {% block content %}
-<div class="page-head">
-  <h1>Welcome, {{ request.user.first_name }}!</h1>
-  <p>Your classes, assignments, submissions and grades.</p>
-</div>
-<div class="action-grid">
-    <a class="action-card" href="{% url 'teacher_assignments' %}">
-      <div class="card-icon icon-blue"><i class="fas fa-tasks" aria-hidden="true"></i></div>
-      <h2 class="card-title">Assignments</h2><p class="card-description">Create and manage assignments</p>
-    </a>
-    <a class="action-card" href="{% url 'teacher_submissions' %}">
-      <div class="card-icon icon-pink"><i class="fas fa-paper-plane" aria-hidden="true"></i></div>
-      <h2 class="card-title">Submissions</h2><p class="card-description">Review and grade submissions</p>
-    </a>
-    <a class="action-card" href="{% url 'teacher_upload_grades' %}">
-      <div class="card-icon icon-emerald"><i class="fas fa-upload" aria-hidden="true"></i></div>
-      <h2 class="card-title">Upload Grades</h2><p class="card-description">Enter test and examination scores</p>
-    </a>
-    <a class="action-card" href="{% url 'first_test_upload' %}">
-      <div class="card-icon icon-orange"><i class="fas fa-file-alt" aria-hidden="true"></i></div>
-      <h2 class="card-title">First Test</h2><p class="card-description">Upload and manage first test results</p>
-    </a>
-    <a class="action-card" href="{% url 'teacher_grades' %}">
-      <div class="card-icon icon-purple"><i class="fas fa-chart-line" aria-hidden="true"></i></div>
-      <h2 class="card-title">Grades</h2><p class="card-description">View student grades</p>
-    </a>
-    <a class="action-card" href="{% url 'teacher_resources' %}">
-      <div class="card-icon icon-cyan"><i class="fas fa-book" aria-hidden="true"></i></div>
-      <h2 class="card-title">Resources</h2><p class="card-description">Upload learning materials</p>
-    </a>
-    <a class="action-card" href="{% url 'teacher_profile' %}">
-      <div class="card-icon icon-amber"><i class="fas fa-user" aria-hidden="true"></i></div>
-      <h2 class="card-title">Profile</h2><p class="card-description">View or update your profile</p>
-    </a>
-    <a class="action-card" href="https://exam.penarkschoolsportal.com/" target="_blank" rel="noopener">
-      <div class="card-icon icon-rose"><i class="fas fa-laptop-code" aria-hidden="true"></i></div>
-      <h2 class="card-title">PenArk CBT Exam</h2><p class="card-description">Access and manage the CBT exam portal</p>
-    </a>
+<div class="container py-5">
+  <div class="text-center mb-4">
+    <h2>Welcome, {{ request.user.first_name }}!</h2>
+    <p class="text-muted">Here’s your dashboard overview.</p>
+  </div>
+
+  <div class="row g-4">
+
+    <div class="col-md-3">
+      <a href="{% url 'teacher_assignments' %}" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">📚 Assignments</h5>
+            <p class="card-text">Create and manage assignments</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-3">
+      <a href="{% url 'teacher_submissions' %}" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">📥 Submissions</h5>
+            <p class="card-text">Review and grade submissions</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-3">
+      <a href="{% url 'teacher_grades' %}" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">📝 Grades</h5>
+            <p class="card-text">Enter or view student grades</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-3">
+      <a href="{% url 'teacher_resources' %}" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">📁 Resources</h5>
+            <p class="card-text">Upload learning materials</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-3">
+      <a href="{% url 'teacher_profile' %}" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">👤 Profile</h5>
+            <p class="card-text">View or update your profile</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-3">
+      <a href="{% url 'first_test_upload' %}" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">🧪 First Test</h5>
+            <p class="card-text">Upload and manage first test results</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-3">
+      <a href="{% url 'teacher_upload_grades' %}" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">📊 Manage Test/Exam Grades</h5>
+            <p class="card-text">Upload or edit test and exam scores</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <!-- 🧠 PenArk CBT Exam -->
+    <div class="col-md-3">
+      <a href="https://exam.penarkschoolsportal.com/" target="_blank" class="text-decoration-none">
+        <div class="card text-center shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title">🧠 PenArk CBT Exam</h5>
+            <p class="card-text">Access and manage the CBT exam portal</p>
+          </div>
+        </div>
+      </a>
+    </div>
+
+  </div>
 </div>
 {% endblock %}
