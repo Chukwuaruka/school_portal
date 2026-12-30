@@ -21,7 +21,8 @@
       <!-- Profile Details -->
       <div class="col-md-8">
         <h3 class="mb-4">👤 Profile Information</h3>
-        <table class="table table-bordered">
+        <div class="table-responsive">
+    <table class="table table-bordered">
           <tr>
             <th scope="row"><i class="bi bi-envelope"></i> Email</th>
             <td>{{ teacher.user.email }}</td>
@@ -43,6 +44,7 @@
             <td>{{ teacher.user.date_joined|date:"F j, Y" }}</td>
           </tr>
         </table>
+    </div>
       </div>
     </div>
   </div>

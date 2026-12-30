@@ -1,5 +1,6 @@
 {% extends 'portal/auth_base.html' %}
 {% load static %}
+{% block title %}Login – Pen-Ark Schools Portal{% endblock %}
 
 {% block content %}
 <style>
@@ -25,7 +26,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: url('{% static "portal/images/school-bg.jpg" %}') no-repeat center center/cover;
+        background: url('{% static "portal/images/school.jpg" %}') no-repeat center center/cover;
         opacity: 0.1;
         filter: blur(2px);
         z-index: 1;
@@ -41,7 +42,7 @@
         border-radius: 20px;
         box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
         border: 1px solid rgba(255, 255, 255, 0.2);
-        animation: slideIn 0.8s ease-out;
+        animation: slideIn 0.35s ease-out;
     }
     .login-header {
         background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
@@ -60,7 +61,7 @@
         width: 200%;
         height: 200%;
         background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
-        animation: shimmer 3s infinite;
+        
     }
     .login-header h3 {
         margin: 0;
@@ -232,6 +233,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-login"><i class="fas fa-sign-in-alt"></i> Login</button>
+                <div class="text-center mt-3"><a href="{% url 'password_reset' %}">Forgot password?</a></div>
             </form>
         </div>
         <div class="login-footer">
