@@ -1,5 +1,6 @@
 {% extends 'portal/auth_base.html' %}
 {% load static %}
+{% block title %}Welcome – Pen-Ark Schools Portal{% endblock %}
 
 {% block content %}
 <style>
@@ -25,7 +26,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: url('{% static "portal/images/school-bg.jpg" %}') no-repeat center center/cover;
+        background: url('{% static "portal/images/school.jpg" %}') no-repeat center center/cover;
         opacity: 0.1;
         z-index: 1;
     }
@@ -41,20 +42,20 @@
         font-weight: 700;
         margin-bottom: 1rem;
         text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-        animation: fadeInUp 1s ease-out;
+        animation: fadeInUp 0.35s ease-out;
     }
     .hero-subtitle {
         font-size: 1.2rem;
         margin-bottom: 1.5rem;
         opacity: 0.9;
-        animation: fadeInUp 1.2s ease-out;
+        animation: fadeInUp 0.4s ease-out;
     }
     .action-buttons {
         display: flex;
         justify-content: center;
         gap: 1.5rem;
         flex-wrap: wrap;
-        animation: fadeInUp 1.4s ease-out;
+        animation: fadeInUp 0.45s ease-out;
     }
     .btn-modern {
         padding: 1rem 2rem;
@@ -130,7 +131,6 @@
 <div class="hero-section">
     <div class="hero-content">
         <h1 class="hero-title">Welcome to Our School Portal</h1>
-        <p class="hero-subtitle">Empowering education through seamless access to resources, grades, and communication. Join our community today!</p>
         <div class="action-buttons">
             <a href="{% url 'login' %}" class="btn-modern btn-login">
                 <i class="icon">🔐</i>Login to Your Account

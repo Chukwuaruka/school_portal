@@ -1,9 +1,11 @@
 {% extends 'portal/base.html' %}
+{% block title %}My Assignments – Pen-Ark Schools Portal{% endblock %}
 {% block content %}
 <div class="container mt-4">
   <h2>📝 My Assignments</h2>
 
   {% if assignments %}
+    <div class="table-responsive">
     <table class="table table-bordered table-hover mt-3">
       <thead class="table-dark">
         <tr>
@@ -42,6 +44,7 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% else %}
     <div class="alert alert-info mt-3">
       No assignments available at the moment.

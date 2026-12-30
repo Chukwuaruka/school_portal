@@ -1,5 +1,6 @@
 {% extends 'portal/auth_base.html' %}
 {% load static %}
+{% block title %}Teacher Registration – Pen-Ark Schools Portal{% endblock %}
 
 {% block content %}
 <style>
@@ -25,7 +26,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: url('{% static "portal/images/school-bg.jpg" %}') no-repeat center center/cover;
+        background: url('{% static "portal/images/school.jpg" %}') no-repeat center center/cover;
         opacity: 0.1;
         filter: blur(2px);
         z-index: 1;
@@ -41,7 +42,7 @@
         border-radius: 20px;
         box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
         border: 1px solid rgba(255, 255, 255, 0.2);
-        animation: slideIn 0.8s ease-out;
+        animation: slideIn 0.35s ease-out;
     }
     .login-header {
         background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
@@ -60,7 +61,7 @@
         width: 200%;
         height: 200%;
         background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
-        animation: shimmer 3s infinite;
+        
     }
     .login-header h3 {
         margin: 0;
@@ -225,7 +226,7 @@
         <i class="fas fa-arrow-left"></i>
     </a>
     <div class="logo-intro">
-        <img src="{% static 'portal/images/logo3.png' %}" alt="Pen-Ark Logo">
+        <img src="{% static 'portal/images/logo.png' %}" alt="Pen-Ark Logo">
         <p>
             <strong>Pen-Ark Schools</strong><br> Trained for duty and for thee
         </p>
@@ -278,7 +279,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label text-black">Profile Picture</label>
+                    <label class="form-label text-dark fw-semibold" for="id_profile_picture">Profile Picture</label>
                     <input type="file" name="profile_picture" accept="image/*" class="form-control" id="id_profile_picture" required>
                 </div>
 
